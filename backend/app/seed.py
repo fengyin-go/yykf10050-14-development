@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.backtest_data import FIXTURE_MODULES, MERGE_MODULES
+
 SEED_ROWS: dict[str, list[dict[str, Any]]] = {
     "contract": [{'id': 1,
   'status': '草稿',
@@ -605,3 +607,19 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '负责人': '审核报告样例3',
   '附注': '审核报告样例3'}]
 }
+
+# 批量回测特性：新增回测样例/候选模型等集合，并向合同、风险评估、风险模型
+# 三个既有模块合并八条场景基线记录（按 id 去重，不覆盖原有样例）。
+for _key, _rows in FIXTURE_MODULES.items():
+    SEED_ROWS.setdefault(_key, [])
+    _known = {row.get("id") for row in SEED_ROWS[_key]}
+    for _row in _rows:
+        if _row.get("id") not in _known:
+            SEED_ROWS[_key].append(_row)
+
+for _key, _rows in MERGE_MODULES.items():
+    _known = {row.get("id") for row in SEED_ROWS[_key]}
+    for _row in _rows:
+        if _row.get("id") not in _known:
+            SEED_ROWS[_key].append(_row)
+

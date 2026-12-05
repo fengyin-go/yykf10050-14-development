@@ -71,6 +71,39 @@ npm run dev
 | 批量审核 | `batch` | 批量审核 | 批次编号、合同数量、审核进度 |
 | 审核报告 | `report` | 审核报告 | 报告编号、合同编号、风险汇总 |
 
+## 候选分类器批量回测（批量审核扩展）
+
+批量审核页内嵌「候选分类器批量回测」面板（独立路由 `/backtest`，左侧导航「批量回测」），
+对八条已复核原文（`BTS-01~08`，集合 `bt_sample`）整组回测两个候选分类器
+（`CAND-A` 基线词表模型、`CAND-B` 扩展加权模型，引擎见 `app/backtest_engine.py`），
+并对照八条已办理合同（`BT-C-01~08`）的线上已采用评估（`RISK-BT-01~08`）。
+
+验收口径（与 `backend/tests/test_backtest_scenario.py` 一致）：
+
+- 八条 × 两个模型共 16 个回测项；每个模型下固定为 **一致 6、变高/升级 1（`BTS-02`：候选「高」 vs 线上「中」）、失败 1（`BTS-03` 空原文，退出码 `EMPTY_SOURCE_TEXT`）**。
+- 失败项不计入一致；空原文项可按回测项单独「再次执行」，退出原因原样保留、`retry_count` 累加；只重算被选中的项，成功项的等级与采用来源不变。
+- 合同可走通用动作接口 `POST /api/contract/{id}/actions`（`{"action":"材料更正"}` / `{"action":"标记材料失效","remark":...}`）。对账实时读取材料状态：`BT-C-08` 失效后，差异清单将 `BTS-08` 排除（一致变为 5、排除 1），并返回 `regenerate_required=true` 与「需要重新生成可用样本清单」提示；`GET /api/backtest/available-samples` 重新生成可用清单。
+- 模型验收 `POST /api/backtest/acceptance` 选用持久化差异清单（`bt_diff_list`），按可核对样例统计升降级，回写 `risk_model` 的验收状态与选用清单，但**不回写 `risk_result`**；`GET /api/backtest/evaluations/RISK-BT-xx` 回查已发布评估，在线等级维持原值且带来源追溯。风险模型行也可通过 `POST /api/risk_model/101|102/actions`（`{"action":"模型验收","remark":"<差异清单id>"}`）完成验收。
+
+主要接口（同时挂载 `/api/batch/backtest/*` 等价别名）：
+
+| 方法与路径 | 作用 |
+| --- | --- |
+| `GET /api/backtest/catalog` | 八条样例、两个模型、关联合同/评估/候选模型目录 |
+| `POST /api/backtest/runs` | 整组批量回测，体 `{sample_ids, model_ids}`（id 或业务编号均可） |
+| `GET /api/backtest/runs/{id}` | 回测批次与全部回测项、分模型计数 |
+| `POST /api/backtest/runs/{id}/retry` | 选中项单独续做，体 `{item_ids}` 或 `{sample_ids, model_ids}` |
+| `GET /api/backtest/runs/{id}/reconciliation?model_id=CAND-A` | 对账差异视图（实时材料排除与重生成提示） |
+| `POST /api/backtest/runs/{id}/diff-lists` | 生成持久化差异清单 |
+| `GET /api/backtest/diff-lists`、`GET /api/backtest/diff-lists/{id}` | 差异清单列表/差异页明细 |
+| `GET /api/backtest/available-samples` | 重新生成可用样本清单 |
+| `POST /api/backtest/material` | 直接登记合同材料失效/恢复 |
+| `POST /api/backtest/acceptance` | 选用差异清单执行模型验收 |
+| `GET /api/backtest/runs/{id}/trace`、`GET /api/backtest/evaluations/{ref}` | 回查关联已发布评估与在线等级 |
+
+回测数据集合 `bt_sample / candidate_model / bt_run / bt_diff_list / bt_acceptance / bt_sample_list`
+与既有模块共用 `app/store.py` 的 SQLite 仓库；基线记录由 `app/backtest_data.py` 提供并在服务启动时幂等 upsert。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

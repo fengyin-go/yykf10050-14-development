@@ -15,6 +15,9 @@
       </div>
     </header>
 
+    <!-- 批量审核新增：候选分类器批量回测入口（整组原文 × 候选模型、差异清单与验收） -->
+    <BacktestPanel v-if="meta.key === 'batch'" />
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -104,6 +107,7 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import BacktestPanel from '@/views/BacktestPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
